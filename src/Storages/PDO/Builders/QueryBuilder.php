@@ -76,7 +76,7 @@ class QueryBuilder extends BuilderAbstract implements Contracts\QueryBuilderInte
         return $this;
     }
 
-    public function delete(array | string $table = null, array | string $where = null, ?int $limit = null): mixed
+    public function delete(array | string | null $table = null, array | string | null $where = null, ?int $limit = null): mixed
     {
         if ($table === null) {
             if (! isset($this->from[0])) {
@@ -531,7 +531,7 @@ class QueryBuilder extends BuilderAbstract implements Contracts\QueryBuilderInte
         return $this->set($field, $value, $quoting, true);
     }
 
-    public function truncate(string $table = null): mixed
+    public function truncate(?string $table = null): mixed
     {
         if ($table === null) {
             if (! isset($this->from[0])) {
@@ -546,7 +546,7 @@ class QueryBuilder extends BuilderAbstract implements Contracts\QueryBuilderInte
         return $this->realize($this->makeTruncate($table));
     }
 
-    public function update(array | string $tableName = null, array $set = [], array | string $where = null, ?string $whereKey = null, ?int $limit = null): mixed
+    public function update(array | string | null $tableName = null, array $set = [], array | string | null $where = null, ?string $whereKey = null, ?int $limit = null): mixed
     {
         if (count($set)) {
             if (ArrayHelper::isAssociative($set)) {

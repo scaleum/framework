@@ -19,7 +19,7 @@ namespace Scaleum\Storages\PDO\Builders\Contracts;
  * @updated 2026-07-29
  */
 interface QueryBuilderInterface {
-    public function delete(array | string $table = null, array | string $where = null, ?int $limit = null): mixed;
+    public function delete(array | string | null $table = null, array | string | null $where = null, ?int $limit = null): mixed;
     public function execute(string $sql, array $params = [], string $method = 'execute', array $args = []): mixed;
     public function flush(): self;
     public function forUpdate(bool $value = true): self;
@@ -63,7 +63,7 @@ interface QueryBuilderInterface {
     public function truncate(?string $table = null): mixed;
     public function union(callable | string | self $query): self;
     public function unionAll(callable | string | self $query): self;
-    public function update(?string $table = null, array $set = [], array | string $where = null, ?string $whereKey = null, ?int $limit = null): mixed;
+    public function update(?string $table = null, array $set = [], array | string | null $where = null, ?string $whereKey = null, ?int $limit = null): mixed;
     public function where(array | string $field, mixed $value = null, bool $quoting = true): self;
     public function whereBetween(string $field, array $range): self;
     public function whereIn(string $field, array $values): self;
