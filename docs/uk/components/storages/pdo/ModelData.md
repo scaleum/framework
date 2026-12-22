@@ -3,13 +3,13 @@
 [EN](../../../../en/components/storages/pdo/ModelData.md) | **UK** | [RU](../../../../ru/components/storages/pdo/ModelData.md)
 # ModelData
 
-`ModelData` — зручна «обгортка»‑контейнер над масивом атрибутів моделі. Наслідується від `AttributeContainer` і розташовується в просторі імен `Scaleum\Storages\PDO`. Клас виконує *натуралізацію* вхідного масиву (приводить ключі/значення до канонічного вигляду) і вміє рекурсивно перетворювати вкладені об’єкти/моделі в масив.
+Контейнер `Scaleum\Storages\PDO\ModelData` успадковує `AttributeContainer`. Метод `toArray()` рекурсивно перетворює вкладені об'єкти та моделі на масиви.
 
 ## Методи
 
 | Підпис                                | Повертаємий тип | Доступ    | Призначення |
 | ------------------------------------- | --------------- | --------- | ----------- |
-| `__construct(array $attributes = [])` | —               | public    | Приймає початкові атрибути, пропускає їх через `ArrayHelper::naturalize()` і передає в базовий `AttributeContainer`.           |
+| `__construct(array $attributes = [], bool $naturalize = true)` | - | public | За замовчуванням викликає `ArrayHelper::naturalize()`. Виклик `new ModelData($attributes, false)` зберігає початкові типи. |
 | `toArray(): array`                    | `array`         | public    | Повертає масив атрибутів, попередньо нормалізуючи кожне значення через `normalizeValue()`.                                  |
 | `isEmpty(): bool`                     | `bool`          | public    | Визначає, чи порожній контейнер (перевіряє кількість атрибутів через `getAttributeCount()`).                                 |
 | `normalizeValue(mixed $value): mixed` | `mixed`         | protected | Рекурсивно нормалізує значення: розгортає вкладені `ModelData`, `ModelAbstract`, об’єкти з методом `toArray()` або масиви. |

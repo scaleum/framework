@@ -34,6 +34,8 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
     protected ModelData $data;
     protected array $lastStatus  = [];
     protected string $primaryKey = 'id';
+    protected bool $naturalize = true;
+    protected array $naturalizeExclude = [];
 
     /**
      * Explicit factories for subclasses(relations) if the standard _construct is not applicable.
@@ -54,13 +56,31 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
     public function __construct(?Database $database = null, ?self $parent = null) {
         parent::__construct($database);
         $this->parent = $parent;
-        $this->data   = new ModelData();
+        $this->data   = $this->createModelData();
 
         $this->init();
     }
 
     protected function init(): void {
         //...
+    }
+
+    final protected function createModelData(array $attributes = []): ModelData {
+        // The initial empty container must be available before init().
+        return new ModelData($attributes === [] ? [] : $this->naturalizeAttributes($attributes), false);
+    }
+
+    protected function naturalizeAttributes(array $attributes): array {
+        if (! $this->naturalize) {
+            return $attributes;
+        }
+
+        if (! $this->naturalizeExclude) {
+            return ArrayHelper::naturalize($attributes);
+        }
+
+        $included = array_diff_key($attributes, array_flip($this->naturalizeExclude));
+        return array_replace($attributes, ArrayHelper::naturalize($included));
     }
 
     public function __get(string $name): mixed {
@@ -128,7 +148,7 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
             return null;
         }
 
-        $this->setData(new ModelData($data));
+        $this->setData($this->createModelData($data));
         return $this;
     }
 
@@ -163,7 +183,7 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
             return null;
         }
 
-        $this->setData(new ModelData($data));
+        $this->setData($this->createModelData($data));
         return $this;
     }
 
@@ -189,7 +209,7 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
         $results = [];
         foreach ($rows as $row) {
             $model = $this->createModelInstance(static::class);
-            $model->setData(new ModelData($row));
+            $model->setData($model->createModelData($row));
 
             $results[] = $model;
         }
@@ -229,7 +249,7 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
 
         foreach ($rows as $row) {
             $model = $this->createModelInstance(static::class);
-            $model->setData(new ModelData($row));
+            $model->setData($model->createModelData($row));
 
             $results[] = $model;
         }
@@ -248,8 +268,8 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
      * @return self Returns the instance of the model.
      */
     public function load(array $input): self {
-        $input     = ArrayHelper::naturalize($input);
         $relations = $this->getRelations();
+        $input     = array_replace($input, $this->naturalizeAttributes(array_diff_key($input, $relations)));
         if ($this->beforeLoad($input)) {
             foreach ($input as $key => $value) {
                 if (array_key_exists($key, $relations)) {
@@ -260,34 +280,48 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
                     if ($relationType === 'hasMany' && is_array($value)) {
                         if ($this->$key && is_array($this->$key)) {
                             $existingItems = $this->$key;
-                            $primaryKey    = $this->createModelInstance($relationModel)->primaryKey;
+                            $primaryKey    = reset($existingItems)->getPrimaryKey();
+                            $matches       = [];
 
-                            $existingIds = array_map(fn($item) => $item->$primaryKey, $existingItems);
-                            $newIds      = array_map(fn($item) => $item[$primaryKey] ?? null, $value);
+                            // Validate all keys before changing any existing model.
+                            foreach ($value as $index => $item) {
+                                $newId = $item[$primaryKey] ?? null;
+                                foreach ($existingItems as $position => $existingItem) {
+                                    if ($existingItem->matchesPrimaryKey($newId)) {
+                                        $matches[$index] = $existingItem;
+                                        if ($newId === null) {
+                                            // Reuse unsaved children once each, in collection order.
+                                            unset($existingItems[$position]);
+                                        }
+                                        break;
+                                    }
+                                }
 
-                            foreach ($newIds as $newId) {
-                                if ($newId !== null && ! in_array($newId, $existingIds)) {
+                                if ($newId !== null && ! isset($matches[$index])) {
                                     throw new EDatabaseError("Data inconsistency detected for 'hasMany' relation: `$key` (missing '$primaryKey': $newId)");
                                 }
                             }
 
-                            $this->$key = array_map(function ($item) use ($existingItems, $relationModel, $primaryKey) {
-                                $itemId = $item[$primaryKey] ?? null;
-                                foreach ($existingItems as $existingItem) {
-                                    if ($existingItem->$primaryKey === $itemId) {
-                                        $existingItem->load($item);
-                                        return $existingItem;
-                                    }
+                            // Existing objects are updated in place. Merge only new children.
+                            $newItems = [];
+                            foreach ($value as $index => $item) {
+                                if (isset($matches[$index])) {
+                                    $matches[$index]->load($item);
+                                } else {
+                                    $newItems[$index] = $this->createModelInstance($relationModel)->load($item);
                                 }
-                                return $this->createModelInstance($relationModel)->load($item);
-                            }, $value);
+                            }
+
+                            if ($newItems) {
+                                $this->$key = $newItems;
+                            }
                         } else {
                             $this->$key = array_map(fn($item) => $this->createModelInstance($relationModel)->load($item), $value);
                         }
                     } elseif ($relationType === 'hasOne' && is_array($value)) {
                         if ($this->$key instanceof ModelAbstract) {
-                            $primaryKey = $this->$key->primaryKey;
-                            if (isset($value[$primaryKey]) && $value[$primaryKey] === $this->$key->$primaryKey) {
+                            $primaryKey = $this->$key->getPrimaryKey();
+                            if (isset($value[$primaryKey]) && $this->$key->matchesPrimaryKey($value[$primaryKey])) {
                                 $this->$key->load($value);
                             } else {
                                 throw new EDatabaseError("Data is not consistent with the current model data");
@@ -296,6 +330,9 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
                             $this->$key = $this->createModelInstance($relationModel)->load($value);
                         }
                     }
+                } elseif ($key === 'naturalize' || $key === 'naturalizeExclude') {
+                    // Input columns must not overwrite the model's conversion settings.
+                    $this->__set($key, $value);
                 } else {
                     $this->$key = $value;
                 }
@@ -498,7 +535,7 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
             $relationResults = $cascade ? $this->removeRelations() : [];
             $result          = ($db->getQueryBuilder())->from($this->getTable())->where($this->primaryKey, $id)->delete();
             if ($result) {
-                $this->setData(new ModelData());
+                $this->setData($this->createModelData());
             }
 
             $this->lastStatus = [
@@ -578,6 +615,20 @@ abstract class ModelAbstract extends DatabaseProvider implements ModelInterface 
      */
     public function getId(): mixed {
         return $this->data->{$this->primaryKey};
+    }
+
+    private function matchesPrimaryKey(mixed $id): bool {
+        $current = $this->getId();
+        if ($current === $id || (is_int($current) && (string) $current === $id) || (is_int($id) && $current === (string) $id)) {
+            return true;
+        }
+
+        if (! is_string($id) || is_string($current) || $current === null) {
+            return false;
+        }
+
+        $key = $this->getPrimaryKey();
+        return $current === $this->naturalizeAttributes([$key => $id])[$key];
     }
 
     /**

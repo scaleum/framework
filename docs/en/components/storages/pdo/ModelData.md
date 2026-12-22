@@ -3,13 +3,13 @@
 **EN** | [UK](../../../../uk/components/storages/pdo/ModelData.md) | [RU](../../../../ru/components/storages/pdo/ModelData.md)
 #  ModelData
 
-`ModelData` is a convenient wrapper-container over a model's attribute array. It inherits from `AttributeContainer` and is located in the namespace `Scaleum\Storages\PDO`. The class performs *naturalization* of the input array (bringing keys/values to a canonical form) and can recursively convert nested objects/models to an array.
+`Scaleum\Storages\PDO\ModelData` extends `AttributeContainer`. Its `toArray()` method recursively converts nested objects and models to arrays.
 
 ##  Methods
 
 | Signature                             | Return Type      | Access    | Purpose                                                                                  |
 | ------------------------------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------- |
-| `__construct(array $attributes = [])` | —                | public    | Accepts initial attributes, passes them through `ArrayHelper::naturalize()`, and forwards to the base `AttributeContainer`. |
+| `__construct(array $attributes = [], bool $naturalize = true)` | - | public | Calls `ArrayHelper::naturalize()` by default. Use `new ModelData($attributes, false)` to preserve input types. |
 | `toArray(): array`                    | `array`          | public    | Returns the attribute array, normalizing each value beforehand via `normalizeValue()`.  |
 | `isEmpty(): bool`                     | `bool`           | public    | Determines if the container is empty (checks attribute count via `getAttributeCount()`). |
 | `normalizeValue(mixed $value): mixed` | `mixed`          | protected | Recursively normalizes values: unwraps nested `ModelData`, `ModelAbstract`, objects with a `toArray()` method, or arrays. |

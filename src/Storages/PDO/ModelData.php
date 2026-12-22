@@ -22,9 +22,9 @@ use Scaleum\Stdlib\Helpers\ArrayHelper;
  */
 class ModelData extends AttributeContainer
 {
-    public function __construct(array $attributes = [])
+    public function __construct(array $attributes = [], bool $naturalize = true)
     {
-        parent::__construct(ArrayHelper::naturalize($attributes));
+        parent::__construct($naturalize ? ArrayHelper::naturalize($attributes) : $attributes);
     }
 
     public function toArray(): array

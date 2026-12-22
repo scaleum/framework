@@ -17,6 +17,28 @@
 
 ---
 
+##  Attribute naturalization
+
+By default (`$naturalize = true`), `load()` and the `find*()` and `fetch*()` methods use `ArrayHelper::naturalize()` to convert strings to native PHP types, including values in ordinary nested arrays. For example, `'123'` becomes an integer, `'1e3'` becomes `1000.0`, and `'TRUE'` becomes `true`.
+
+```php
+class ProductModel extends ModelAbstract {
+    protected array $naturalizeExclude = ['name', 'description'];
+}
+
+class DocumentModel extends ModelAbstract {
+    protected bool $naturalize = false;
+}
+```
+
+`ProductModel` preserves the original values and types of `name` and `description`. `DocumentModel` disables conversion for all its own attributes and ignores `$naturalizeExclude`. Key order and `null` values are preserved. Missing attributes stay absent.
+
+During `load()`, the parent's `beforeLoad()` receives its own processed attributes and the raw input for declared `hasOne` and `hasMany` relations. The hook can edit the input or cancel loading. Each child applies its own settings. `afterLoad()` runs after a successful load.
+
+Use text columns to preserve the original spelling. Once a database driver returns a number, the model cannot recover the original string.
+
+---
+
 ##  Relations Configuration
 
 Each model descendant can override the `getRelations()` method and return an array of configurations:
