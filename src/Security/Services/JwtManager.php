@@ -14,6 +14,7 @@ namespace Scaleum\Security\Services;
 
 use Scaleum\Security\Supports\JwtTokenPayload;
 use Scaleum\Stdlib\Base\Hydrator;
+use Scaleum\Stdlib\Exceptions\EInvalidArgumentException;
 use Scaleum\Stdlib\Helpers\ArrayHelper;
 use Scaleum\Stdlib\Helpers\HttpHelper;
 
@@ -25,6 +26,7 @@ use Scaleum\Stdlib\Helpers\HttpHelper;
 class JwtManager extends Hydrator {
     protected ?string $secret     = null;
     protected int $offset         = 300;
+    protected int $leeway         = 0;
     protected ?string $last_error = null;
 
     protected ?string $issuer   = null; // iss
@@ -164,12 +166,12 @@ class JwtManager extends Hydrator {
 
         $now = time();
 
-        if (isset($payload['nbf']) && (int) $payload['nbf'] > $now) {
+        if (isset($payload['nbf']) && (int) $payload['nbf'] > $now + $this->leeway) {
             $this->last_error = 'Token is not active yet';
             return null;
         }
 
-        if ((int) $payload['exp'] < $now) {
+        if ((int) $payload['exp'] < $now - $this->leeway) {
             $this->last_error = 'Token has expired';
             return null;
         }
@@ -256,6 +258,19 @@ class JwtManager extends Hydrator {
 
     public function setOffset(int $offset): static {
         $this->offset = $offset;
+        return $this;
+    }
+
+    public function getLeeway(): int {
+        return $this->leeway;
+    }
+
+    public function setLeeway(int $leeway): static {
+        if ($leeway < 0) {
+            throw new EInvalidArgumentException('JWT leeway cannot be negative');
+        }
+
+        $this->leeway = $leeway;
         return $this;
     }
 
